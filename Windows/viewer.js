@@ -82,7 +82,7 @@
       const li = document.createElement("li");
       const b = document.createElement("button");
       b.type = "button";
-      const display = w.id === "desktop" || w.id.startsWith("$display-");
+      const display = w.id === "desktop" || w.id.startsWith("$"); // $display-…, $main-display
       let icon;
       if (w.icon) {
         icon = document.createElement("img");

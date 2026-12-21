@@ -12,7 +12,7 @@ extension Request {
     var isDirectRead:Bool { if case .windows=self {return true}; return false }
     var directAllowed:Bool {
         switch self {
-        case .windows: return true
+        case .windows, .clipboard: return true
         case .attachment(let file): return file.operation=="write"
         case .control(let action): if case .type=action.gesture {return true};return false
         default:return false

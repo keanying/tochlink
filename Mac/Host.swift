@@ -519,7 +519,27 @@ final class Host: ObservableObject {
     private let displayWake = DisplayWakeOnView()
     private let attachments = AttachmentInbox()
     private func state(_ frame: DesktopFrame? = nil) -> Reply {
-        .state(Snapshot(instance: generation, computer: ProcessInfo.processInfo.hostName, inputEnabled: desktop.inputEnabled, frame: frame, supportsLivePreview: true, displayVideo:true, mediaPush:true, switchesVideoWindow:true, supportsAttachments:true, hostPlatform:"macos", supportsPeer: true, trickleV1:true, desktopBuild:Int(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""), supportsVideo: true, supportsMotionFrames: true, supportsMacGestures:true, supportsPointerPad: true, supportsManualInput: true, supportsCommandHold:desktop is MacDesktop, supportsLiveDrag:true, supportsRelativePad:true, supportsFluidScroll: true))
+        .state(Snapshot(instance: generation, computer: ProcessInfo.processInfo.hostName, inputEnabled: desktop.inputEnabled, frame: frame, supportsLivePreview: true, displayVideo:true, mediaPush:true, switchesVideoWindow:true, supportsAttachments:true, hostPlatform:"macos", supportsPeer: true, trickleV1:true, desktopBuild:Int(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""), supportsVideo: true, supportsMotionFrames: true, supportsMacGestures:true, supportsPointerPad: true, supportsManualInput: true, supportsCommandHold:desktop is MacDesktop, supportsLiveDrag:true, supportsRelativePad:true, supportsFluidScroll: true, supportsClipboard: true))
+    }
+    // Plain text on the general pasteboard, for a paired controller's copy
+    // and paste. Only reached after authorized() and while sharing is online.
+    private func clipboard(_ operation: String, _ text: String?) -> Reply {
+        let board = NSPasteboard.general
+        switch (operation, text) {
+        case ("read", nil):
+            let value = board.string(forType: .string) ?? ""
+            guard ClipboardText.valid(value) else { return .rejected("剪贴板内容过大或格式无效。") }
+            guard case .state(var snap) = state() else { return .rejected("共享已结束。") }
+            snap.clipboardText = value
+            return .state(snap)
+        case ("write", let text?):
+            guard ClipboardText.valid(text) else { return .rejected("剪贴板内容过大或格式无效。") }
+            board.clearContents()
+            guard board.setString(text, forType: .string) else { return .rejected("无法写入剪贴板。") }
+            return state()
+        default:
+            return .rejected("剪贴板请求无效。")
+        }
     }
     func handle(_ request: Request) async -> Reply {
         guard authorized() else { if online { stop() }; return .rejected(HostAccess.explanation) }
@@ -567,6 +587,8 @@ final class Host: ObservableObject {
                 return .rejected(error.localizedDescription)
             }
         case .status: return state()
+        case .clipboard(let operation, let text):
+            return clipboard(operation, text)
         case .detailedWindow,.peerOffer,.peerCandidates,.peerLease,.openPreview: return .rejected("请通过已配对的公网连接打开窗口。")
         case .windows:
             do {

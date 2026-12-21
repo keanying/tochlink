@@ -132,6 +132,8 @@ struct Snapshot: Codable {
     var relayRelativePad: Bool? = nil
     var supportsFluidScroll: Bool? = nil
     var inputReadBack: Bool?
+    var supportsClipboard: Bool? = nil
+    var clipboardText: String? = nil
 }
 
 enum Gesture: Codable {
@@ -192,7 +194,13 @@ struct AttachmentPacket: Codable {
     let operation: String
     var bytes: Data?
 }
-enum Request: Codable { case privacyScreen(UUID, UUID, String); case attachment(AttachmentPacket); case detailedWindow(String,Double), peerOffer(UUID,String), peerCandidates(UUID,String), peerLease(UUID), status, screen, windows, window(String), readingWindow(String, Double), videoWindow(String, Double), openPreview(String, UUID, quality:String? = nil), revealWindow(String), control(DesktopAction) }
+// clipboard("read", nil) or clipboard("write", text): plain text only, as on
+// the Windows host. Encodes as {"clipboard":{"_0":"read"}}.
+enum ClipboardText {
+    static let limit = 256 << 10
+    static func valid(_ text: String) -> Bool { text.utf8.count <= limit && !text.contains("\0") }
+}
+enum Request: Codable { case clipboard(String, String?); case privacyScreen(UUID, UUID, String); case attachment(AttachmentPacket); case detailedWindow(String,Double), peerOffer(UUID,String), peerCandidates(UUID,String), peerLease(UUID), status, screen, windows, window(String), readingWindow(String, Double), videoWindow(String, Double), openPreview(String, UUID, quality:String? = nil), revealWindow(String), control(DesktopAction) }
 enum Reply: Codable { case state(Snapshot), rejected(String) }
 
 struct LinkError: LocalizedError {

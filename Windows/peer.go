@@ -500,7 +500,7 @@ func directAllowed(req map[string]json.RawMessage) bool {
 	if len(req) != 1 {
 		return false
 	}
-	if req["windows"] != nil {
+	if req["windows"] != nil || req["clipboard"] != nil {
 		return true
 	}
 	var file struct {

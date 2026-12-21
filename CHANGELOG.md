@@ -1,5 +1,13 @@
 # 修改记录
 
+## 2026-12-21 · Windows 控制端（预览）
+
+- Windows 版新增“控制其他电脑”：在设置页打开，或运行 `sharkode.exe --viewer`。登录同一账号、粘贴另一台电脑的配对链接后，可选择整个桌面、某个显示器或单个窗口，实时镜像并用鼠标、键盘操作。
+- 输入：点击、右键、拖动、滚轮、悬停移动，组合键与中文输入法文字。控制 Mac 时，Ctrl 映射为 Command。工具栏提供 Win、Alt+Tab 等本机无法直接传递的快捷键。
+- 剪贴板：Windows 主机新增 `clipboard` 请求（纯文字，最大 256 KB，仅在允许远程连接时可用），并声明 `supportsClipboard`。控制端按 Ctrl+C/Ctrl+X 后会把远程剪贴板取回本机，按 Ctrl+V 前会先把本机剪贴板发送过去。同步可以关闭，也可手动取回或发送。
+- Windows 主机补充 PgUp、PgDn、Ins 键，Mac 主机补充 Home、End、Del、PgUp、PgDn 键。
+- 验证：在 Windows 目录执行 `go test ./...`。`viewer_test.go` 用真实主机代码和 `testdata/avc.flv` 做端到端测试；设置 `SHARKODE_WIN_VIEWER_FIXTURE` 后，可用浏览器驱动页面做解码和输入测试。
+
 ## 2026-12-20 · 社区贡献者
 
 - 在 README 中英文贡献者列表中加入 @FuzzyLogic112，感谢其完善双语贡献指南（#58）。

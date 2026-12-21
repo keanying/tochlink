@@ -23,12 +23,23 @@ func showStartupError(err error) {
 
 // Keep one foreground window per interactive Windows session. No browser fallback.
 func prepareDesktopWindow() (func(), error) {
-	h, e := windows.CreateMutex(nil, false, windows.StringToUTF16Ptr(`Local\Sharkode.DesktopWindow`))
+	return prepareWindow(`Local\Sharkode.DesktopWindow`, "Sharkode")
+}
+
+// The controller has its own window and mutex, so it can run beside the host.
+func prepareViewerWindow() (func(), error) {
+	return prepareWindow(`Local\Sharkode.ViewerWindow`, viewerTitle)
+}
+
+const viewerTitle = "Sharkode 远程控制"
+
+func prepareWindow(mutex, title string) (func(), error) {
+	h, e := windows.CreateMutex(nil, false, windows.StringToUTF16Ptr(mutex))
 	if errors.Is(e, windows.ERROR_ALREADY_EXISTS) {
 		if h != 0 {
 			windows.CloseHandle(h)
 		}
-		name, _ := windows.UTF16PtrFromString("Sharkode")
+		name, _ := windows.UTF16PtrFromString(title)
 		class, _ := windows.UTF16PtrFromString("webview")
 		w, _, _ := user.NewProc("FindWindowW").Call(uintptr(unsafe.Pointer(class)), uintptr(unsafe.Pointer(name)))
 		if w != 0 {
@@ -104,6 +115,31 @@ func runDesktopWindow(panel string) error {
 	if updated {
 		cleanupUpdate()
 	}
+	w.Run()
+	return nil
+}
+
+// runViewerWindow hosts the controller page. Its WebView2 profile is kept
+// apart from the host panel's.
+func runViewerWindow(page string) error {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	local, _ := os.UserCacheDir()
+	roaming, _ := os.UserConfigDir()
+	storage, err := desktopCache(local, roaming)
+	if err != nil {
+		return err
+	}
+	storage = filepath.Join(storage, "Viewer")
+	if err = os.MkdirAll(storage, 0700); err != nil {
+		return err
+	}
+	w := webview.NewWithOptions(webview.WebViewOptions{AutoFocus: true, DataPath: storage, WindowOptions: webview.WindowOptions{Title: viewerTitle, Width: 1280, Height: 800, IconId: 1, Center: true}})
+	if w == nil {
+		return errors.New("无法创建远程控制窗口。请修复 Microsoft Edge WebView2 Runtime 后重试。")
+	}
+	defer w.Destroy()
+	w.Navigate(page)
 	w.Run()
 	return nil
 }

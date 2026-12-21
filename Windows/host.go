@@ -72,6 +72,9 @@ func (h *host) state(frame object) object {
 		s["supportsLivePreview"] = true
 		s["displayVideo"] = true
 	}
+	if _, ok := h.desktop.(clipboardDesktop); ok {
+		s["supportsClipboard"] = true
+	}
 	if frame != nil {
 		s["frame"] = frame
 	}
@@ -108,6 +111,8 @@ func (h *host) process(req map[string]json.RawMessage) object {
 		return h.attachment(req["attachment"], nil)
 	case req["status"] != nil:
 		return h.state(nil)
+	case req["clipboard"] != nil:
+		return h.clipboardRequest(req["clipboard"])
 	case req["windows"] != nil:
 		state := h.privacyState()
 		info := state["state"].(object)["_0"].(object)

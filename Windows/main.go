@@ -319,6 +319,21 @@ func localPanel(cloud *profile, h *host) (string, error) {
 				return
 			}
 			switch r.PostFormValue("action") {
+			case "open-viewer":
+				// The controller runs as its own process and window.
+				exe, err := os.Executable()
+				if err != nil {
+					http.Error(w, panelText(language, "无法打开远程控制"), http.StatusInternalServerError)
+					return
+				}
+				cmd := exec.Command(exe, "--viewer")
+				if err := cmd.Start(); err != nil {
+					http.Error(w, panelText(language, "无法打开远程控制"), http.StatusInternalServerError)
+					return
+				}
+				go cmd.Wait()
+				http.Redirect(w, r, path+"?page=settings", http.StatusSeeOther)
+				return
 			case "open-update":
 				target := productionServer + "/#downloads"
 				if packagedForUpdates() {
@@ -643,7 +658,12 @@ func main() {
 	}
 	flag.BoolVar(&updated, "updated", false, "Clean up the completed desktop update")
 	forget := flag.Bool("forget-account", false, "Revoke the stored account pairing on this PC")
+	viewer := flag.Bool("viewer", false, "Open the window that controls another computer")
 	flag.Parse()
+	if *viewer {
+		runViewer()
+		return
+	}
 	if *forget {
 		p, err := readProfile()
 		if err != nil {

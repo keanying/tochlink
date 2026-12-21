@@ -19,6 +19,8 @@ func runWakePolicy(ch <-chan string) {
 }
 
 func prepareDesktopWindow() (func(), error) { return nil, nil }
+func prepareViewerWindow() (func(), error)  { return nil, nil }
+func runViewerWindow(string) error          { return nil }
 func runDesktopWindow(string) error         { return nil }
 func showStartupError(error)                {}
 

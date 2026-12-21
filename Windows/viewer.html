@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sharkode 远程控制</title>
+<style>
+:root{color-scheme:light dark;--bg:#f4f6f8;--card:#fff;--ink:#14202b;--muted:#5d6b78;--line:#d8dee4;--accent:#0a7cff;--bad:#c62828}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1418;--card:#182028;--ink:#e8eef3;--muted:#93a1ad;--line:#2a3540;--accent:#4c9dff;--bad:#ff6b6b}}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1.5 "Segoe UI","Microsoft YaHei UI",system-ui,sans-serif}
+main{display:flex;flex-direction:column;height:100%}
+.page{flex:1;overflow:auto;padding:32px;display:flex;justify-content:center;align-items:flex-start}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:24px;width:min(560px,100%)}
+h1{font-size:20px;margin:0 0 4px}
+p.hint{color:var(--muted);margin:0 0 16px}
+label{display:block;margin:12px 0 4px;color:var(--muted)}
+input[type=text],input[type=password],input[type=email],textarea,select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;font:inherit}
+textarea{min-height:84px;resize:vertical;font-family:Consolas,monospace;font-size:12px}
+button{padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:inherit;font:inherit;cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button:disabled{opacity:.5;cursor:default}
+.row{display:flex;gap:8px;align-items:center;margin-top:16px;flex-wrap:wrap}
+.spacer{flex:1}
+details{margin-top:12px;color:var(--muted)}
+[role=alert]{color:var(--bad);min-height:1.5em;margin:8px 0 0}
+.who{color:var(--muted);font-size:13px}
+#windows{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:8px}
+#windows button{width:100%;display:flex;gap:10px;align-items:center;text-align:left;padding:10px 12px}
+#windows img,#windows .glyph{width:28px;height:28px;flex:none;border-radius:6px;object-fit:contain}
+#windows .glyph{display:grid;place-items:center;background:var(--bg);font-size:16px}
+#windows .title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#windows small{display:block;color:var(--muted)}
+#stage{flex:1;display:none;flex-direction:column;min-height:0;background:#000}
+#bar{display:flex;gap:6px;align-items:center;padding:6px 8px;background:var(--card);border-bottom:1px solid var(--line);flex-wrap:wrap}
+#bar select{width:auto;padding:4px 6px}
+#bar button{padding:4px 10px}
+#bar .status{color:var(--muted);font-size:12px;margin-left:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:40ch}
+#bar label{margin:0;display:flex;gap:4px;align-items:center;color:inherit}
+#screen{flex:1;display:flex;align-items:center;justify-content:center;min-height:0;position:relative;outline:none}
+#canvas{width:100%;height:100%;object-fit:contain;cursor:default;display:block;background:#000}
+#waiting{position:absolute;color:#ccc}
+#ime{position:absolute;left:-1000px;top:0;width:10px;height:10px;opacity:0}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:rgba(20,32,43,.92);color:#fff;padding:8px 14px;border-radius:8px;pointer-events:none;opacity:0;transition:opacity .2s;max-width:80%}
+#toast.show{opacity:1}
+#toast.bad{background:rgba(160,30,30,.94)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <section class="page" id="login" hidden>
+    <form class="card" id="login-form">
+      <h1>控制其他电脑</h1>
+      <p class="hint">登录与另一台电脑相同的 Sharkode 账号。</p>
+      <label for="username">账号（邮箱）</label>
+      <input id="username" type="text" autocomplete="username" required>
+      <label for="password">密码</label>
+      <input id="password" type="password" autocomplete="current-password" required>
+      <details><summary>自建服务器</summary>
+        <label for="server">服务器地址</label>
+        <input id="server" type="text" placeholder="https://" spellcheck="false">
+      </details>
+      <p role="alert" id="login-error"></p>
+      <div class="row"><span class="spacer"></span><button class="primary" type="submit">登录</button></div>
+    </form>
+  </section>
+
+  <section class="page" id="pair" hidden>
+    <form class="card" id="pair-form">
+      <h1>配对电脑</h1>
+      <p class="hint">在要被控制的电脑上打开 Sharkode，点“绑定设备”，复制二维码下方的配对链接，粘贴到这里。</p>
+      <label for="link">配对链接</label>
+      <textarea id="link" spellcheck="false" placeholder="sharkode://…" required></textarea>
+      <p role="alert" id="pair-error"></p>
+      <div class="row"><span class="who" id="pair-who"></span><span class="spacer"></span><button type="button" id="logout">退出登录</button><button class="primary" type="submit">配对</button></div>
+    </form>
+  </section>
+
+  <section class="page" id="picker" hidden>
+    <div class="card">
+      <h1 id="picker-title">选择窗口</h1>
+      <p class="hint" id="picker-hint">选择要镜像并控制的桌面或窗口。</p>
+      <div class="row" style="margin-top:0">
+        <button class="primary" id="connect">连接</button>
+        <button id="refresh" hidden>刷新列表</button>
+        <span class="spacer"></span>
+        <button id="unpair">更换电脑</button>
+      </div>
+      <p role="alert" id="picker-error"></p>
+      <ul id="windows"></ul>
+    </div>
+  </section>
+
+  <section id="stage">
+    <div id="bar">
+      <button id="back" title="返回窗口列表">← 窗口</button>
+      <select id="quality" title="画质">
+        <option value="auto">自动画质</option>
+        <option value="smooth">流畅</option>
+        <option value="hd">高清</option>
+        <option value="original">原画</option>
+      </select>
+      <label title="复制、粘贴时同步两台电脑的剪贴板"><input type="checkbox" id="sync" checked> 同步剪贴板</label>
+      <button id="pull" title="把远程电脑的剪贴板复制到本机">取回剪贴板</button>
+      <button id="push" title="把本机剪贴板发送到远程电脑">发送剪贴板</button>
+      <select id="shortcut" title="发送本机无法直接传递的组合键">
+        <option value="">快捷键…</option>
+        <option value="meta|r">Win+R</option>
+        <option value="alt|Tab">Alt+Tab</option>
+        <option value="alt|F4">Alt+F4</option>
+        <option value="ctrl,shift|Esc">Ctrl+Shift+Esc</option>
+        <option value="meta|d">Win+D</option>
+        <option value="meta|e">Win+E</option>
+      </select>
+      <span class="status" id="status"></span>
+      <span class="spacer"></span>
+      <button id="disconnect">断开</button>
+    </div>
+    <div id="screen" tabindex="0">
+      <canvas id="canvas" width="16" height="9"></canvas>
+      <div id="waiting">正在等待画面…</div>
+      <textarea id="ime" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="远程输入"></textarea>
+    </div>
+  </section>
+</main>
+<div id="toast" role="status"></div>
+<script src="viewer.js"></script>
+</body>
+</html>
